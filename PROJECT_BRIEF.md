@@ -82,9 +82,13 @@ force one.
   written by the author herself, in her own words. This is a permanent
   product/brand stance, not a v1 limitation — it is the entire
   differentiator described in §1.
-- **No CMS, no admin UI, no database.** Articles are authored directly as
-  Markdown/MDX files committed to the repo. Git is both the "save button"
-  and the content store.
+- **No hosted CMS, no admin UI on the public site, no database.** The
+  deployed reader site (§10) never ships an authoring surface, auth, or a
+  backend. Articles are Markdown/MDX files committed to the repo — git is
+  both the "save button" and the content store. A local-only editor tool
+  (§14) is a narrow, deliberate exception: it never runs anywhere but
+  `localhost`, needs no auth as a result, and only ever reads/writes the
+  same files — it does not reintroduce a backend for the public site.
 - **No forced taxonomy.** Topics are chosen organically. Do not build
   category/niche navigation that presumes a taxonomy exists. Tags are
   optional, freeform strings — light metadata only, not a structural
@@ -305,6 +309,9 @@ i-dont-know-nothing/
     lib/
       readingTime.ts            # word-count -> minutes helper
       site.ts                   # SITE_TITLE, SITE_DESCRIPTION, SITE_URL, AUTHOR
+  tools/
+    editor/                     # local-only authoring tool (§14) -- never
+                                 # imported by src/, never built into dist/
   astro.config.mjs
   tsconfig.json
   package.json
@@ -539,6 +546,23 @@ GitHub with no separate hosting account.
   all verified live in production
 - [ ] (Optional, later) custom domain via `public/CNAME` + HTTPS
 
+**Epic 6 — Local editor tool (reader/editor separation)** (`feature`)
+- [ ] `tools/editor/`: a small local-only Node server + minimal web UI, run
+  via `npm run edit`, bound to `localhost` only
+- [ ] List view: every article in `src/content/articles/` with its status
+  (draft/published), topic, and pubDate
+- [ ] Create flow: new-article form writes a `.md` file with correct
+  frontmatter (`topic`, `description`, `pubDate`, `tags`, `draft: true`) at
+  the right kebab-case filename — same shape as the schema in §4
+- [ ] Edit flow: edit frontmatter fields and Markdown body for an existing
+  article, saved back to the same file (git remains the version history —
+  the tool does not add its own)
+- [ ] Publish toggle: flip `draft` between `true`/`false` from the UI
+- [ ] Verify `tools/editor/` is never imported by anything under `src/` and
+  never appears in `npm run build` output (`dist/`) or the deployed site
+- [ ] No authentication anywhere in the tool — it must never be deployed;
+  document this constraint directly in `tools/editor/README.md`
+
 ---
 
 ## 13. Implementation sequencing
@@ -558,6 +582,59 @@ GitHub with no separate hosting account.
    pipeline works, not before, so it isn't wasted on a structure that might
    still change.
 6. Epic 5 → first live deploy and production verification.
+7. Epic 6 → local editor tool. Independent of Epics 2–5 (touches
+   `tools/editor/` only, never `src/`) — can be picked up any time after
+   Epic 1, in parallel with or instead of the reader-facing epics, whichever
+   is more useful next.
 
 After every epic, stop, summarize what changed, confirm the build still
 passes, and only then move to the next one.
+
+---
+
+## 14. Reader vs Editor states (local authoring tool)
+
+The project has two distinct operating states, and they must stay cleanly
+separated:
+
+- **Reader state** — the deployed public site (§10). Static HTML, zero JS
+  by default, published (non-draft) articles only, no auth, no write paths
+  of any kind. This is what `https://ZhannaM85.github.io/i-dont-know-nothing/`
+  serves and all of §1–§9 describes.
+- **Editor state** — a local-only authoring tool (`tools/editor/`, run via
+  `npm run edit`), used solely on the author's own machine. It is a small,
+  purpose-built tool for this project's exact schema (§4) — not a
+  general-purpose CMS product — and its only job is to make
+  creating/editing the same Markdown files in `src/content/articles/` less
+  fiddly than hand-editing frontmatter. It:
+  - Lists all articles (draft and published) with status at a glance.
+  - Creates a new article with correctly-shaped frontmatter and a
+    kebab-case filename matching `topic`, defaulting to `draft: true`.
+  - Edits an existing article's frontmatter and Markdown body, writing
+    straight back to its file.
+  - Toggles `draft` true/false (the publish action).
+
+**Why local-only, no auth, files-not-a-database (see the Access model and
+Storage decisions this section encodes):** the reader site's entire value
+proposition — zero backend, zero attack surface, git as the complete
+history of every article — depends on nothing ever writing to it except a
+`git push`. A hosted editor would mean standing up auth and a write path
+into the deployed site, which is exactly the CMS/backend complexity §2
+rules out. A local tool gets the authoring convenience without any of that:
+it edits the same files the reader site already reads, and publishing is
+still just "flip `draft: false`, commit, push" — the tool changes *how*
+those files get edited, not *what* the source of truth is or *how*
+publishing works.
+
+**Hard constraints specific to the editor tool:**
+- Must never be reachable from any deployed URL — no route, no build
+  output, no accidental inclusion in `dist/`.
+- Must never require or implement authentication — if it ever needs auth,
+  that's a signal it's being deployed somewhere it shouldn't be.
+- Must not introduce a database or any storage other than the
+  `src/content/articles/*.md` files already defined by §4's schema.
+- Keep it small: a minimal local server (e.g. a small Express/Node app) and
+  a plain HTML/vanilla-JS or lightweight-framework UI is enough — resist
+  pulling in a general-purpose CMS package (e.g. Decap CMS) whose
+  GitHub-OAuth-backed hosted-editing model solves a multi-device/networked
+  problem this project doesn't have.
