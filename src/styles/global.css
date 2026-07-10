@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-body: "Literata", ui-serif, Georgia, serif;
+  --font-chrome: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #2a2622;
+  --color-paper: #faf7f2;
+  --color-paper-muted: #f0ebe2;
+  --color-accent: #a1543a;
+}
